@@ -1,0 +1,11 @@
+services:
+  fluxbot:
+    build: .
+    container_name: fluxbot
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      # Measure the host's disk, not the container's overlay filesystem
+      DISK_PATH: /host
+    volumes:
+      - /:/host:ro

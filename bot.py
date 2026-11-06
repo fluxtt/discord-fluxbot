@@ -10,6 +10,7 @@ import logging
 import os
 import time
 from datetime import timedelta
+import math
 
 import aiohttp
 import discord
@@ -170,7 +171,14 @@ def owner_only(interaction: discord.Interaction) -> bool:
 async def on_ready() -> None:
     log.info("Logged in as %s (%s)", bot.user, bot.user.id)
 
-
+@bot.tree.command(name="ping", description="Ping", guild=GUILD)
+async def ping(interaction: discord.Interaction) -> None:
+    latency = bot.latency
+    if math.isfinite(latency):
+        await interaction.response.send_message(f"Pong! {round(latency * 1000)} ms")
+    else:
+        await interaction.response.send_message("Pong! (latency not available yet)")
+        
 @bot.tree.command(name="server", description="CPU, RAM, disk and uptime", guild=GUILD)
 @app_commands.check(owner_only)
 async def server(interaction: discord.Interaction) -> None:

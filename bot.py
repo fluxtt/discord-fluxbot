@@ -139,6 +139,27 @@ def kuma_embed(monitors: list[dict]) -> discord.Embed:
     e.description = "\n".join(lines)
     return e
 
+class ConfirmPurge(discord.ui.View):
+    """Confirm/cancel buttons, usable only by the person who ran the command."""
+
+    def __init__(self, user_id: int) -> None:
+        super().__init__(timeout=30)
+        self.user_id = user_id
+        self.confirmed = False
+
+    async def interaction_check(self, interaction: discord.Interaction) -> bool:
+        return interaction.user.id == self.user_id
+
+    @discord.ui.button(label="Delete everything", style=discord.ButtonStyle.danger)
+    async def confirm(self, interaction: discord.Interaction, button: discord.ui.Button) -> None:
+        self.confirmed = True
+        await interaction.response.edit_message(content="🧹 Purging…", view=None)
+        self.stop()
+
+    @discord.ui.button(label="Cancel", style=discord.ButtonStyle.secondary)
+    async def cancel(self, interaction: discord.Interaction, button: discord.ui.Button) -> None:
+        await interaction.response.edit_message(content="Cancelled.", view=None)
+        self.stop()
 
 # ----------------------------------------------------------------------------
 # Bot
@@ -186,7 +207,6 @@ async def server(interaction: discord.Interaction) -> None:
     stats = await asyncio.to_thread(read_system_stats)
     await interaction.followup.send(embed=server_embed(stats))
 
-
 @bot.tree.command(name="uptime", description="Uptime Kuma monitor status", guild=GUILD)
 @app_commands.check(owner_only)
 async def uptime(interaction: discord.Interaction) -> None:
@@ -198,9 +218,56 @@ async def uptime(interaction: discord.Interaction) -> None:
         return
     await interaction.followup.send(embed=kuma_embed(monitors))
 
+@bot.tree.command(name="purge", description="Delete messages from this channel", guild=GUILD)
+@app_commands.describe(amount='How many recent messages to delete, or "all" for the entire channel')
+@app_commands.guild_only()
+@app_commands.checks.bot_has_permissions(manage_messages=True, read_message_history=True)
+@app_commands.check(owner_only)
+async def purge(interaction: discord.Interaction, amount: str) -> None:
+    channel = interaction.channel
+    if not isinstance(channel, (discord.TextChannel, discord.Thread, discord.VoiceChannel)):
+        await interaction.response.send_message("I can't purge this kind of channel.", ephemeral=True)
+        return
+
+    raw = amount.strip().lower()
+    if raw == "all":
+        limit = None
+    elif raw.isdigit() and int(raw) > 0:
+        limit = int(raw)
+    else:
+        await interaction.response.send_message(
+            'Use a positive number (e.g. `/purge 5`) or `all`.', ephemeral=True
+        )
+        return
+
+    if limit is None:
+        view = ConfirmPurge(interaction.user.id)
+        await interaction.response.send_message(
+            f"⚠️ This will delete **every message** in {channel.mention}. "
+            "Messages older than 14 days are deleted one at a time, so it can take a while.",
+            view=view,
+            ephemeral=True,
+        )
+        await view.wait()
+        if not view.confirmed:
+            if not interaction.response.is_done() or view.is_finished():
+                return
+            await interaction.edit_original_response(content="Timed out, nothing deleted.", view=None)
+            return
+    else:
+        await interaction.response.defer(ephemeral=True, thinking=True)
+
+    deleted = await channel.purge(limit=limit, reason=f"/purge by {interaction.user}")
+    await interaction.edit_original_response(
+        content=f"🧹 Deleted {len(deleted)} message(s).", view=None
+    )
+
 @bot.tree.error
 async def on_app_command_error(interaction: discord.Interaction, error: app_commands.AppCommandError):
-    if isinstance(error, app_commands.CheckFailure):
+    if isinstance(error, app_commands.BotMissingPermissions):
+        perms = ", ".join(p.replace("_", " ").title() for p in error.missing_permissions)
+        msg = f"I'm missing permissions in this channel: {perms}."
+    elif isinstance(error, app_commands.CheckFailure):
         msg = "You're not allowed to use this bot."
     else:
         log.exception("Command error", exc_info=error)

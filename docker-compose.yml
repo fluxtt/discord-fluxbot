@@ -9,3 +9,4 @@ services:
       DISK_PATH: /host
     volumes:
       - /:/host:ro
+      - ./cogs:/app/cogs

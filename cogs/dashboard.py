@@ -16,7 +16,6 @@ class Dashboard(commands.Cog):
 
     @app_commands.command(name="dashboard", description="Server stats and Uptime Kuma together")
     @app_commands.guilds(GUILD)
-    @app_commands.check(owner_only)
     async def dashboard(self, interaction: discord.Interaction) -> None:
         await interaction.response.defer(thinking=True)
         stats, monitors = await asyncio.gather(

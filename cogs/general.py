@@ -8,6 +8,8 @@ import asyncio
 import logging
 import math
 import os
+import random
+import re
 from datetime import date
 
 import aiohttp
@@ -152,6 +154,17 @@ class General(commands.Cog):
             return
         await interaction.followup.send(embed=weather_embed(label, data))
 
+    @app_commands.command(name="choose", description="Pick one option at random")
+    @app_commands.describe(options='Options split by commas, e.g. "pizza, curry, tacos" (or "a or b")')
+    @app_commands.guilds(GUILD)
+    async def choose(self, interaction: discord.Interaction, options: app_commands.Range[str, 1, 500]) -> None:
+        choices = parse_options(options)
+        if len(choices) < 2:
+            await interaction.response.send_message(
+                "Give me at least two options to choose from, separated by commas or the word 'or'.",
+                ephemeral=True,
+            )
+            return
 
 async def setup(bot: commands.Bot) -> None:
     await bot.add_cog(General(bot))

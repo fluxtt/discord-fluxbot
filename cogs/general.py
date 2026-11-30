@@ -58,6 +58,11 @@ WMO = {
     99: ("⛈️", "Severe thunderstorm with hail"),
 }
 
+def parse_options(text: str) -> list[str]:
+    """Split "a, b, c" or "a or b or c" into a list of options."""
+    parts = text.split(",") if "," in text else re.split(r"\s+or\s+", text, flags=re.IGNORECASE)
+    return [p.strip() for p in parts if p.strip()]
+
 
 def wmo(code: int | None) -> tuple[str, str]:
     return WMO.get(code, ("❔", "Unknown"))

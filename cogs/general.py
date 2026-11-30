@@ -166,5 +166,12 @@ class General(commands.Cog):
             )
             return
 
+        pick = discord.utils.escape_markdown(random.choice(choices))
+        listed = discord.utils.escape_markdown(", ".join(choices))
+        await interaction.response.send_message(
+            f"🎲 I choose: **{pick}**\n-# From: {listed}",
+            allowed_mentions=discord.AllowedMentions.none(),  # no @everyone or role pings
+        )
+
 async def setup(bot: commands.Bot) -> None:
     await bot.add_cog(General(bot))
